@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartPlan-DemandScheduler — Saint-Gobain DataLab</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --primary-glow: rgba(139,92,246,0.35);
+            --secondary: #06b6d4;
+            --accent: #f43f5e;
+            --warning: #f59e0b;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg-dark: #09090b;
+            --bg-card: #18181b;
+            --bg-elevated: #27272a;
+            --text-primary: #fafafa;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --border: #3f3f46;
+            --plan-gradient: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 40%, #f43f5e 100%);
+        }
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{font-family:'Sora',sans-serif;background:var(--bg-dark);color:var(--text-primary);min-height:100vh;
+            background-image:radial-gradient(ellipse at 10% 90%,rgba(139,92,246,0.08)0%,transparent 50%),
+            radial-gradient(ellipse at 90% 10%,rgba(6,182,212,0.06)0%,transparent 50%),
+            radial-gradient(ellipse at 50% 50%,rgba(244,63,94,0.03)0%,transparent 70%);}
+
+        .header{background:linear-gradient(180deg,rgba(139,92,246,0.05)0%,transparent 100%);border-bottom:1px solid var(--border);padding:0.75rem 2rem;position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);}
+        .header-content{max-width:1800px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;}
+        .logo{display:flex;align-items:center;gap:0.75rem;}
+        .logo-icon{width:46px;height:46px;background:var(--plan-gradient);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;position:relative;}
+        .logo-icon::after{content:'';position:absolute;inset:-2px;background:var(--plan-gradient);border-radius:14px;z-index:-1;opacity:0.5;filter:blur(8px);}
+        .logo-text{font-size:1.5rem;font-weight:800;background:var(--plan-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+        .logo-subtitle{font-size:0.6rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:3px;font-weight:500;}
+        .header-badges{display:flex;gap:0.4rem;flex-wrap:wrap;}
+        .badge{background:var(--bg-card);border:1px solid var(--border);padding:0.35rem 0.7rem;border-radius:6px;font-size:0.65rem;color:var(--text-secondary);font-family:'Fira Code',monospace;}
+        .badge.live{background:rgba(139,92,246,0.15);border-color:var(--primary);color:var(--primary);}
+        .badge.live::before{content:'';display:inline-block;width:6px;height:6px;background:var(--primary);border-radius:50%;margin-right:5px;animation:pulse 1.5s ease-in-out infinite;}
+        @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+        .main{max-width:1800px;margin:0 auto;padding:1.5rem 2rem;}
+        .hero{text-align:center;margin-bottom:1.5rem;}
+        .hero h1{font-size:2.2rem;font-weight:800;margin-bottom:0.4rem;background:var(--plan-gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+        .hero p{color:var(--text-secondary);font-size:0.95rem;}
+
+        .workspace{display:grid;grid-template-columns:1fr 400px;gap:1.25rem;}
+        @media(max-width:1300px){.workspace{grid-template-columns:1fr;}}
+
+        .card{background:var(--bg-card);border:1px solid var(--border);border-radius:16px;overflow:hidden;}
+        .card-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(39,39,42,0.6)0%,transparent 100%);}
+        .card-title{font-size:0.9rem;font-weight:700;display:flex;align-items:center;gap:0.5rem;}
+        .card-body{padding:1.25rem;}
+
+        /* Gantt Chart */
+        .gantt-container{background:var(--bg-dark);border-radius:12px;overflow-x:auto;margin-bottom:1rem;padding:1rem;}
+        .gantt-header{display:flex;align-items:center;margin-bottom:0.75rem;padding-left:100px;}
+        .gantt-hour{flex:1;text-align:center;font-size:0.55rem;color:var(--text-muted);font-family:'Fira Code',monospace;min-width:35px;}
+        .gantt-row{display:flex;align-items:center;margin-bottom:0.4rem;height:32px;}
+        .gantt-label{width:100px;font-size:0.7rem;font-weight:600;color:var(--text-secondary);flex-shrink:0;padding-right:0.5rem;text-align:right;}
+        .gantt-track{flex:1;height:100%;background:var(--bg-elevated);border-radius:4px;position:relative;overflow:hidden;display:flex;}
+        .gantt-bar{height:100%;border-radius:3px;position:absolute;transition:all 0.5s;display:flex;align-items:center;justify-content:center;font-size:0.55rem;font-family:'Fira Code',monospace;color:white;font-weight:600;overflow:hidden;white-space:nowrap;cursor:pointer;}
+        .gantt-bar:hover{filter:brightness(1.3);z-index:2;transform:scaleY(1.15);}
+
+        /* Energy Pricing Chart */
+        .energy-chart{height:80px;background:var(--bg-dark);border-radius:10px;display:flex;align-items:flex-end;padding:0.5rem;gap:2px;margin-bottom:1rem;}
+        .energy-bar{flex:1;border-radius:2px 2px 0 0;transition:all 0.3s;cursor:pointer;min-width:4px;}
+        .energy-bar:hover{filter:brightness(1.3);}
+        .energy-label{display:flex;justify-content:space-between;padding:0 0.5rem;margin-bottom:0.25rem;}
+        .energy-label span{font-size:0.55rem;color:var(--text-muted);font-family:'Fira Code',monospace;}
+
+        /* KPIs */
+        .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:0.5rem;margin-bottom:1rem;}
+        .kpi-item{background:var(--bg-elevated);border-radius:10px;padding:0.75rem;text-align:center;position:relative;overflow:hidden;}
+        .kpi-item::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+        .kpi-item:nth-child(1)::before{background:var(--primary);}
+        .kpi-item:nth-child(2)::before{background:var(--success);}
+        .kpi-item:nth-child(3)::before{background:var(--warning);}
+        .kpi-item:nth-child(4)::before{background:var(--secondary);}
+        .kpi-value{font-size:1.3rem;font-weight:700;font-family:'Fira Code',monospace;}
+        .kpi-label{font-size:0.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;}
+        .kpi-delta{font-size:0.65rem;font-family:'Fira Code',monospace;margin-top:0.2rem;}
+        .kpi-delta.good{color:var(--success);}
+        .kpi-delta.bad{color:var(--danger);}
+
+        /* Controls */
+        .controls{display:flex;gap:0.5rem;margin-bottom:1rem;}
+        .control-btn{flex:1;padding:0.75rem;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;color:var(--text-primary);font-family:'Sora',sans-serif;font-size:0.8rem;font-weight:600;cursor:pointer;transition:all 0.3s;display:flex;align-items:center;justify-content:center;gap:0.5rem;}
+        .control-btn:hover{border-color:var(--primary);background:rgba(139,92,246,0.1);}
+        .control-btn.optimize{background:linear-gradient(135deg,rgba(139,92,246,0.3),rgba(6,182,212,0.2));border-color:var(--primary);}
+        .control-btn.optimize:hover{background:linear-gradient(135deg,rgba(139,92,246,0.5),rgba(6,182,212,0.35));}
+
+        /* Demand Scenario */
+        .demand-row{display:flex;gap:0.5rem;margin-bottom:1rem;}
+        .demand-btn{flex:1;padding:0.6rem;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;color:var(--text-secondary);font-family:'Sora',sans-serif;font-size:0.7rem;font-weight:600;cursor:pointer;transition:all 0.3s;text-align:center;}
+        .demand-btn:hover{border-color:var(--secondary);color:var(--text-primary);}
+        .demand-btn.active{border-color:var(--primary);background:rgba(139,92,246,0.15);color:var(--primary);}
+
+        /* Sidebar */
+        .sidebar{display:flex;flex-direction:column;gap:1rem;}
+
+        /* Plant Status */
+        .plant-card{background:var(--bg-elevated);border-radius:10px;padding:0.85rem;margin-bottom:0.5rem;}
+        .plant-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;}
+        .plant-name{font-size:0.8rem;font-weight:700;}
+        .plant-status{font-size:0.6rem;padding:0.2rem 0.5rem;border-radius:4px;font-weight:600;}
+        .plant-status.running{background:rgba(34,197,94,0.2);color:var(--success);}
+        .plant-status.idle{background:rgba(113,113,122,0.2);color:var(--text-muted);}
+        .plant-status.peak{background:rgba(249,115,22,0.2);color:var(--warning);}
+        .plant-bar-track{height:6px;background:var(--bg-dark);border-radius:3px;overflow:hidden;margin-bottom:0.3rem;}
+        .plant-bar-fill{height:100%;border-radius:3px;transition:width 0.5s;}
+        .plant-meta{display:flex;justify-content:space-between;font-size:0.6rem;color:var(--text-muted);font-family:'Fira Code',monospace;}
+
+        /* Demand Forecast */
+        .forecast-chart{height:120px;background:var(--bg-dark);border-radius:10px;position:relative;overflow:hidden;padding:0.5rem;}
+        .forecast-bar-group{display:flex;align-items:flex-end;height:100%;gap:3px;padding-bottom:16px;}
+        .forecast-bar-pair{flex:1;display:flex;gap:1px;align-items:flex-end;height:100%;position:relative;}
+        .forecast-bar{flex:1;border-radius:2px 2px 0 0;min-width:3px;transition:all 0.3s;}
+        .forecast-bar.demand{background:var(--primary);opacity:0.7;}
+        .forecast-bar.capacity{background:var(--secondary);opacity:0.5;}
+        .forecast-label{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);font-size:0.45rem;color:var(--text-muted);font-family:'Fira Code',monospace;white-space:nowrap;}
+        .forecast-legend{display:flex;gap:1rem;justify-content:center;margin-top:0.5rem;}
+        .forecast-legend span{font-size:0.6rem;color:var(--text-muted);display:flex;align-items:center;gap:4px;}
+        .legend-dot{width:8px;height:8px;border-radius:2px;}
+
+        /* Log */
+        .sched-log{max-height:200px;overflow-y:auto;}
+        .log-item{display:flex;gap:0.6rem;padding:0.65rem;background:var(--bg-elevated);border-radius:8px;margin-bottom:0.4rem;border-left:3px solid var(--primary);animation:slideIn 0.3s ease;}
+        .log-item.warning{border-left-color:var(--warning);}
+        .log-item.success{border-left-color:var(--success);}
+        @keyframes slideIn{from{opacity:0;transform:translateX(-10px);}to{opacity:1;transform:translateX(0);}}
+        .log-icon{width:30px;height:30px;background:rgba(139,92,246,0.2);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:0.85rem;flex-shrink:0;}
+        .log-content{flex:1;}
+        .log-title{font-size:0.75rem;font-weight:600;}
+        .log-meta{font-size:0.6rem;color:var(--text-muted);font-family:'Fira Code',monospace;}
+
+        /* Processing */
+        .processing-overlay{position:fixed;inset:0;background:rgba(9,9,11,0.97);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:1000;}
+        .processing-overlay.active{display:flex;}
+        .cp-anim{display:flex;gap:6px;margin-bottom:2rem;}
+        .cp-block{width:24px;height:40px;border-radius:4px;animation:cpBounce 1.2s ease-in-out infinite;}
+        @keyframes cpBounce{0%,100%{transform:scaleY(0.4);opacity:0.3;}50%{transform:scaleY(1);opacity:1;}}
+        .processing-text{font-size:1.1rem;font-weight:700;margin-bottom:0.5rem;}
+        .processing-stage{font-size:0.85rem;color:var(--text-muted);margin-bottom:1.5rem;font-family:'Fira Code',monospace;}
+        .processing-progress{width:280px;height:5px;background:var(--bg-elevated);border-radius:3px;overflow:hidden;}
+        .processing-bar{height:100%;background:var(--plan-gradient);width:0%;transition:width 0.3s;}
+
+        /* Toast */
+        .toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:0.85rem 1.25rem;display:flex;align-items:center;gap:0.6rem;box-shadow:0 15px 50px rgba(0,0,0,0.6);transform:translateY(100px);opacity:0;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);z-index:1000;}
+        .toast.show{transform:translateY(0);opacity:1;}
+
+        ::-webkit-scrollbar{width:6px;}
+        ::-webkit-scrollbar-track{background:var(--bg-dark);}
+        ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+    </style>
+</head>
+<body>
+
+<header class="header">
+    <div class="header-content">
+        <div class="logo">
+            <div class="logo-icon">📅</div>
+            <div>
+                <div class="logo-text">SmartPlan-DemandScheduler</div>
+                <div class="logo-subtitle">Saint-Gobain DataLab • CP Engine</div>
+            </div>
+        </div>
+        <div class="header-badges">
+            <span class="badge live">● Planning</span>
+            <span class="badge">OR-Tools CP-SAT</span>
+            <span class="badge">3 Plants</span>
+            <span class="badge">Weekly Horizon</span>
+        </div>
+    </div>
+</header>
+
+<main class="main">
+    <div class="hero">
+        <h1>📅 Multi-Plant Production Scheduler</h1>
+        <p>Constraint programming optimizer — balancing demand fulfillment, energy time-of-use pricing, and raw material constraints across 3 plants</p>
+    </div>
+
+    <div class="workspace">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">📊 Production Gantt — Weekly Schedule</h3>
+                <span style="font-size:0.7rem;color:var(--text-muted);font-family:'Fira Code';">Mon–Sun • 168h horizon</span>
+            </div>
+            <div class="card-body">
+                <div class="gantt-container" id="ganttContainer"></div>
+
+                <div style="margin-bottom:0.5rem;">
+                    <div class="energy-label"><span>00:00</span><span>⚡ Electricity Price (€/MWh)</span><span>24:00</span></div>
+                    <div class="energy-chart" id="energyChart"></div>
+                </div>
+
+                <div class="kpi-row">
+                    <div class="kpi-item">
+                        <div class="kpi-value" id="kpiUtil" style="color:var(--primary);">—</div>
+                        <div class="kpi-label">Avg Utilization</div>
+                        <div class="kpi-delta" id="kpiUtilDelta">&nbsp;</div>
+                    </div>
+                    <div class="kpi-item">
+                        <div class="kpi-value" id="kpiFulfill" style="color:var(--success);">—</div>
+                        <div class="kpi-label">Demand Fulfilled</div>
+                        <div class="kpi-delta" id="kpiFulfillDelta">&nbsp;</div>
+                    </div>
+                    <div class="kpi-item">
+                        <div class="kpi-value" id="kpiEnergyCost" style="color:var(--warning);">—</div>
+                        <div class="kpi-label">Energy Cost</div>
+                        <div class="kpi-delta" id="kpiEnergDelta">&nbsp;</div>
+                    </div>
+                    <div class="kpi-item">
+                        <div class="kpi-value" id="kpiMakespan" style="color:var(--secondary);">—</div>
+                        <div class="kpi-label">Makespan (h)</div>
+                        <div class="kpi-delta" id="kpiMakeDelta">&nbsp;</div>
+                    </div>
+                </div>
+
+                <div class="demand-row">
+                    <button class="demand-btn active" id="demStable" onclick="setDemand('stable')">📈 Stable Demand</button>
+                    <button class="demand-btn" id="demSurge" onclick="setDemand('surge')">🔥 Demand Surge</button>
+                    <button class="demand-btn" id="demUncertain" onclick="setDemand('uncertain')">🎲 Stochastic</button>
+                    <button class="demand-btn" id="demMaint" onclick="setDemand('maintenance')">🔧 Maintenance</button>
+                </div>
+
+                <div class="controls">
+                    <button class="control-btn optimize" onclick="runScheduler()">⚡ Run CP-SAT Scheduler</button>
+                    <button class="control-btn" onclick="shuffleDemand()">🔄 New Demand</button>
+                    <button class="control-btn" onclick="resetSchedule()">↩️ Reset</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">🏭 Plant Status</h3></div>
+                <div class="card-body" id="plantStatus"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">📈 Demand vs Capacity</h3></div>
+                <div class="card-body">
+                    <div class="forecast-chart">
+                        <div class="forecast-bar-group" id="forecastBars"></div>
+                    </div>
+                    <div class="forecast-legend">
+                        <span><div class="legend-dot" style="background:var(--primary);"></div>Demand</span>
+                        <span><div class="legend-dot" style="background:var(--secondary);"></div>Scheduled</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h3 class="card-title">📋 Scheduler Log</h3><span style="font-size:0.65rem;color:var(--text-muted);" id="logCount">0 events</span></div>
+                <div class="card-body">
+                    <div class="sched-log" id="schedLog">
+                        <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Run scheduler to see events</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div class="processing-overlay" id="processingOverlay">
+    <div class="cp-anim">
+        <div class="cp-block" style="background:#8b5cf6;animation-delay:0s;"></div>
+        <div class="cp-block" style="background:#06b6d4;animation-delay:0.15s;"></div>
+        <div class="cp-block" style="background:#f43f5e;animation-delay:0.3s;"></div>
+        <div class="cp-block" style="background:#f59e0b;animation-delay:0.45s;"></div>
+        <div class="cp-block" style="background:#22c55e;animation-delay:0.6s;"></div>
+        <div class="cp-block" style="background:#8b5cf6;animation-delay:0.75s;"></div>
+        <div class="cp-block" style="background:#06b6d4;animation-delay:0.9s;"></div>
+        <div class="cp-block" style="background:#f43f5e;animation-delay:1.05s;"></div>
+    </div>
+    <div class="processing-text">Running CP-SAT Solver...</div>
+    <div class="processing-stage" id="processingStage">Building interval variables...</div>
+    <div class="processing-progress"><div class="processing-bar" id="processingBar"></div></div>
+</div>
+
+<div class="toast" id="toast">
+    <span style="font-size:1.3rem;" id="toastIcon">✅</span>
+    <div><div style="font-size:0.85rem;font-weight:600;" id="toastTitle"></div><div style="font-size:0.7rem;color:var(--text-muted);" id="toastMessage"></div></div>
+</div>
+
+<script>
+    // ---- DATA ----
+    const plants = [
+        {id:'P1',name:'Aubervilliers',color:'#8b5cf6',capacity:120,lines:['Line A','Line B','Line C']},
+        {id:'P2',name:'Lyon-Vénissieux',color:'#06b6d4',capacity:100,lines:['Line D','Line E']},
+        {id:'P3',name:'Sully-sur-Loire',color:'#f43f5e',capacity:90,lines:['Line F','Line G']},
+    ];
+
+    const products = ['Flat Glass','Insulation','Plasterboard','Glass Wool','Mortars','Pipes'];
+    const prodColors = ['#8b5cf6','#06b6d4','#f43f5e','#f59e0b','#22c55e','#ec4899'];
+    const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+    let schedule = [];
+    let demand = [];
+    let demandScenario = 'stable';
+    let logEntries = [];
+    let baseKpis = null;
+
+    // Energy pricing (24h)
+    const energyPrices = [35,32,30,28,27,30,45,65,80,75,70,65,60,55,58,62,78,85,90,82,70,55,45,38];
+
+    function generateDemand() {
+        demand = days.map((d,di) => {
+            let base = 200 + Math.random()*100;
+            if (demandScenario === 'surge' && di >= 2 && di <= 4) base *= 1.6;
+            if (demandScenario === 'uncertain') base *= 0.5 + Math.random()*1.2;
+            if (demandScenario === 'maintenance' && di === 3) base *= 0.3;
+            return Math.round(base);
+        });
+    }
+
+    function generateSchedule() {
+        schedule = [];
+        const hours = 168; // 7 days
+
+        plants.forEach(plant => {
+            plant.lines.forEach(line => {
+                let t = Math.floor(Math.random() * 4);
+                while (t < hours) {
+                    const product = products[Math.floor(Math.random()*products.length)];
+                    const pi = products.indexOf(product);
+                    let duration = 4 + Math.floor(Math.random()*12);
+
+                    // Prefer off-peak hours for energy-intensive products
+                    const hourOfDay = t % 24;
+                    const price = energyPrices[hourOfDay];
+                    if (price > 70 && Math.random() > 0.4) {
+                        // Skip peak hours sometimes
+                        t += 2;
+                        continue;
+                    }
+
+                    if (demandScenario === 'maintenance' && plant.id === 'P2' && t >= 72 && t < 96) {
+                        t = 96;
+                        continue;
+                    }
+
+                    const end = Math.min(t + duration, hours);
+                    schedule.push({
+                        plant: plant.id,
+                        line,
+                        product,
+                        productIdx: pi,
+                        start: t,
+                        end,
+                        duration: end - t,
+                        color: prodColors[pi]
+                    });
+                    t = end + 1 + Math.floor(Math.random()*3); // changeover
+                }
+            });
+        });
+    }
+
+    function renderGantt() {
+        const container = document.getElementById('ganttContainer');
+        const hours = 168;
+
+        // Header
+        let html = '<div class="gantt-header">';
+        for (let d = 0; d < 7; d++) {
+            html += `<div style="flex:24;text-align:center;font-size:0.65rem;font-weight:600;color:var(--text-secondary);font-family:'Fira Code',monospace;">${days[d]}</div>`;
+        }
+        html += '</div>';
+
+        // Rows per line
+        plants.forEach(plant => {
+            plant.lines.forEach(line => {
+                const lineSchedule = schedule.filter(s => s.plant === plant.id && s.line === line);
+                html += `<div class="gantt-row">
+                    <div class="gantt-label" style="color:${plant.color};">${line}</div>
+                    <div class="gantt-track">`;
+
+                lineSchedule.forEach(s => {
+                    const left = (s.start / hours * 100).toFixed(2);
+                    const width = (s.duration / hours * 100).toFixed(2);
+                    html += `<div class="gantt-bar" style="left:${left}%;width:${width}%;background:${s.color};" title="${s.product} • ${s.duration}h • ${days[Math.floor(s.start/24)]}">${s.duration > 6 ? s.product.split(' ')[0] : ''}</div>`;
+                });
+
+                html += '</div></div>';
+            });
+        });
+
+        container.innerHTML = html;
+    }
+
+    function renderEnergyChart() {
+        const chart = document.getElementById('energyChart');
+        chart.innerHTML = energyPrices.map((p, i) => {
+            const h = (p / 100) * 100;
+            const color = p > 75 ? 'var(--danger)' : p > 55 ? 'var(--warning)' : 'var(--success)';
+            return `<div class="energy-bar" style="height:${h}%;background:${color};" title="${i}:00 — €${p}/MWh"></div>`;
+        }).join('');
+    }
+
+    function renderPlantStatus() {
+        const container = document.getElementById('plantStatus');
+        container.innerHTML = plants.map(plant => {
+            const lineJobs = schedule.filter(s => s.plant === plant.id);
+            const totalHours = lineJobs.reduce((s, j) => s + j.duration, 0);
+            const maxHours = plant.lines.length * 168;
+            const util = ((totalHours / maxHours) * 100).toFixed(1);
+            const status = util > 80 ? 'peak' : util > 40 ? 'running' : 'idle';
+            const statusLabel = util > 80 ? 'PEAK' : util > 40 ? 'RUNNING' : 'IDLE';
+
+            return `<div class="plant-card">
+                <div class="plant-header">
+                    <span class="plant-name" style="color:${plant.color};">🏭 ${plant.name}</span>
+                    <span class="plant-status ${status}">${statusLabel}</span>
+                </div>
+                <div class="plant-bar-track">
+                    <div class="plant-bar-fill" style="width:${util}%;background:${plant.color};"></div>
+                </div>
+                <div class="plant-meta">
+                    <span>${plant.lines.length} lines</span>
+                    <span>${util}% utilized</span>
+                    <span>${lineJobs.length} jobs</span>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function renderForecast() {
+        const container = document.getElementById('forecastBars');
+        const maxDemand = Math.max(...demand) * 1.1;
+
+        container.innerHTML = demand.map((d, i) => {
+            const scheduled = schedule.filter(s => {
+                const day = Math.floor(s.start / 24);
+                return day === i;
+            }).reduce((sum, s) => sum + s.duration * 5, 0);
+
+            const dH = (d / maxDemand * 100).toFixed(1);
+            const sH = (Math.min(scheduled, d * 1.2) / maxDemand * 100).toFixed(1);
+
+            return `<div class="forecast-bar-pair">
+                <div class="forecast-bar demand" style="height:${dH}%;"></div>
+                <div class="forecast-bar capacity" style="height:${sH}%;"></div>
+                <div class="forecast-label">${days[i]}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function updateKPIs() {
+        const totalJobs = schedule.length;
+        const totalHours = schedule.reduce((s,j)=>s+j.duration,0);
+        const maxHours = plants.reduce((s,p)=>s+p.lines.length*168,0);
+        const util = (totalHours/maxHours*100).toFixed(1);
+
+        const totalDemand = demand.reduce((s,d)=>s+d,0);
+        const totalProduced = schedule.reduce((s,j)=>s+j.duration*5,0);
+        const fulfill = Math.min(100,(totalProduced/totalDemand*100)).toFixed(1);
+
+        // Energy cost: sum of (duration * price at start hour)
+        let energyCost = 0;
+        schedule.forEach(j => {
+            for(let h=j.start;h<j.end;h++){
+                energyCost += energyPrices[h%24] * 0.8;
+            }
+        });
+
+        const makespan = schedule.length > 0 ? Math.max(...schedule.map(s=>s.end)) : 0;
+
+        document.getElementById('kpiUtil').textContent = util + '%';
+        document.getElementById('kpiFulfill').textContent = fulfill + '%';
+        document.getElementById('kpiEnergyCost').textContent = '€' + (energyCost/1000).toFixed(1) + 'k';
+        document.getElementById('kpiMakespan').textContent = makespan;
+
+        if(baseKpis){
+            setDelta('kpiUtilDelta',parseFloat(util)-baseKpis.util);
+            setDelta('kpiFulfillDelta',parseFloat(fulfill)-baseKpis.fulfill);
+            setDelta('kpiEnergDelta',baseKpis.energy-energyCost/1000,' k€');
+            setDelta('kpiMakeDelta',baseKpis.make-makespan,' h');
+        }
+
+        return {util:parseFloat(util),fulfill:parseFloat(fulfill),energy:energyCost/1000,make:makespan};
+    }
+
+    function setDelta(id,diff,unit=''){
+        const el=document.getElementById(id);
+        if(Math.abs(diff)<0.5){el.innerHTML='&nbsp;';return;}
+        el.textContent=(diff>0?'↑ +':'↓ ')+Math.abs(diff).toFixed(1)+unit;
+        el.className='kpi-delta '+(diff>0?'good':'bad');
+    }
+
+    function setDemand(s) {
+        demandScenario = s;
+        document.querySelectorAll('.demand-btn').forEach(b => b.classList.remove('active'));
+        const map = {stable:'Stable',surge:'Surge',uncertain:'Uncertain',maintenance:'Maint'};
+        document.getElementById('dem' + {stable:'Stable',surge:'Surge',uncertain:'Uncertain',maintenance:'Maint'}[s]).classList.add('active');
+        generateDemand();
+        renderForecast();
+    }
+
+    function runScheduler() {
+        const overlay = document.getElementById('processingOverlay');
+        const bar = document.getElementById('processingBar');
+        const stage = document.getElementById('processingStage');
+        overlay.classList.add('active');
+        bar.style.width = '0%';
+
+        const stages = [
+            'Building interval variables...',
+            'Adding no-overlap constraints...',
+            'Encoding energy ToU pricing...',
+            'Adding demand satisfaction constraints...',
+            'Adding raw material availability...',
+            'Propagating domains...',
+            'Branch & bound: 2,340 nodes...',
+            'Optimal schedule found!'
+        ];
+
+        let progress=0, stageIdx=0;
+        const iv = setInterval(()=>{
+            progress+=Math.random()*14+6;
+            if(progress>100) progress=100;
+            bar.style.width=progress+'%';
+            const ns=Math.floor((progress/100)*stages.length);
+            if(ns!==stageIdx&&ns<stages.length){stageIdx=ns;stage.textContent=stages[stageIdx];}
+            if(progress>=100){
+                clearInterval(iv);
+                setTimeout(()=>{overlay.classList.remove('active');applySchedule();},400);
+            }
+        },100);
+    }
+
+    function applySchedule() {
+        if(!baseKpis) baseKpis = updateKPIs();
+
+        generateDemand();
+        generateSchedule();
+        renderGantt();
+        renderPlantStatus();
+        renderForecast();
+        const kpis = updateKPIs();
+
+        const scenNames={stable:'Stable',surge:'Surge',uncertain:'Stochastic',maintenance:'Maintenance'};
+        addLogEntry('success','🎯', `Schedule optimized — ${schedule.length} jobs assigned`, `${scenNames[demandScenario]} scenario • ${kpis.make}h makespan`);
+        addLogEntry('','⚡', `Energy cost: €${kpis.energy.toFixed(1)}k`, `${schedule.filter(s=>energyPrices[s.start%24]<50).length} jobs shifted to off-peak`);
+        if(kpis.fulfill < 95) addLogEntry('warning','⚠️', `Fulfillment at ${kpis.fulfill}%`, 'Consider overtime or subcontracting');
+        document.getElementById('logCount').textContent = logEntries.length + ' events';
+        showToast('✅','Schedule Optimized',`${schedule.length} jobs • ${kpis.util}% utilization`);
+    }
+
+    function shuffleDemand() {
+        generateDemand();
+        renderForecast();
+        showToast('🔄','Demand Updated','New demand forecast generated');
+    }
+
+    function resetSchedule() {
+        baseKpis = null;
+        demandScenario = 'stable';
+        document.querySelectorAll('.demand-btn').forEach(b=>b.classList.remove('active'));
+        document.getElementById('demStable').classList.add('active');
+        generateDemand();
+        generateSchedule();
+        renderGantt();
+        renderPlantStatus();
+        renderForecast();
+        updateKPIs();
+        logEntries=[];
+        document.getElementById('schedLog').innerHTML='<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Run scheduler to see events</div>';
+        document.getElementById('logCount').textContent='0 events';
+        showToast('↩️','Reset','Schedule restored to baseline');
+    }
+
+    function addLogEntry(type,icon,title,meta) {
+        const log=document.getElementById('schedLog');
+        if(logEntries.length===0) log.innerHTML='';
+        const entry=document.createElement('div');
+        entry.className='log-item'+(type?' '+type:'');
+        entry.innerHTML=`<div class="log-icon">${icon}</div><div class="log-content"><div class="log-title">${title}</div><div class="log-meta">${meta}</div></div>`;
+        log.insertBefore(entry,log.firstChild);
+        logEntries.unshift(entry);
+        if(logEntries.length>25) logEntries.pop()?.remove();
+    }
+
+    function showToast(icon,title,msg){
+        document.getElementById('toastIcon').textContent=icon;
+        document.getElementById('toastTitle').textContent=title;
+        document.getElementById('toastMessage').textContent=msg;
+        const t=document.getElementById('toast');
+        t.classList.add('show');
+        setTimeout(()=>t.classList.remove('show'),3500);
+    }
+
+    // Init
+    generateDemand();
+    generateSchedule();
+    renderGantt();
+    renderEnergyChart();
+    renderPlantStatus();
+    renderForecast();
+    updateKPIs();
+</script>
+</body>
+</html>
